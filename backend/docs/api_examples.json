@@ -1,0 +1,396 @@
+{
+  "project": "SmartSoil AI",
+  "api_version": "1.0.0",
+  "base_url": "http://127.0.0.1:8000",
+  "example_type": "Illustrative sample data",
+  "authentication": {
+    "type": "Bearer",
+    "header": "Authorization",
+    "value": "Bearer <FIREBASE_ID_TOKEN>"
+  },
+  "endpoints": [
+    {
+      "name": "Health Check",
+      "method": "GET",
+      "path": "/health",
+      "authentication_required": false,
+      "status_code": 200,
+      "response": {
+        "status": "ok",
+        "service": "SmartSoil AI API"
+      }
+    },
+    {
+      "name": "Current Weather",
+      "method": "GET",
+      "path": "/api/weather/current",
+      "authentication_required": false,
+      "query_parameters": {
+        "latitude": 26.9124,
+        "longitude": 75.7873
+      },
+      "status_code": 200,
+      "response": {
+        "temperature": 25.5,
+        "humidity": 65.0,
+        "rainfall": 12.4,
+        "rainfall_period": "16-day forecast (mm)",
+        "time": "2026-12-10"
+      }
+    },
+    {
+      "name": "Manual Crop Prediction",
+      "method": "POST",
+      "path": "/api/crops/predict",
+      "authentication_required": false,
+      "request": {
+        "N": 78,
+        "P": 45,
+        "K": 68,
+        "temperature": 25.5,
+        "humidity": 65.0,
+        "ph": 6.8
+      },
+      "status_code": 200,
+      "response": {
+        "recommendations": [
+          {
+            "crop": "rice",
+            "confidence": 82.5
+          },
+          {
+            "crop": "maize",
+            "confidence": 12.5
+          },
+          {
+            "crop": "cotton",
+            "confidence": 5.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Latest Soil Reading",
+      "method": "GET",
+      "path": "/api/soil/latest",
+      "authentication_required": true,
+      "status_code": 200,
+      "response": {
+        "id": "SAMPLE_READING_001",
+        "farmer_id": "F_SAMPLE_001",
+        "device_id": "ESP32_SAMPLE_001",
+        "timestamp": "2026-12-10T07:00:00Z",
+        "pH": 6.8,
+        "moisture": 55.0,
+        "N": 78.0,
+        "P": 45.0,
+        "K": 68.0,
+        "temperature": 30.0
+      }
+    },
+    {
+      "name": "Historical Soil Readings",
+      "method": "GET",
+      "path": "/api/soil/history",
+      "authentication_required": true,
+      "status_code": 200,
+      "response": {
+        "total_readings": 2,
+        "readings": [
+          {
+            "id": "SAMPLE_READING_001",
+            "farmer_id": "F_SAMPLE_001",
+            "device_id": "ESP32_SAMPLE_001",
+            "timestamp": "2026-12-10T07:00:00Z",
+            "pH": 6.8,
+            "moisture": 55.0,
+            "N": 78.0,
+            "P": 45.0,
+            "K": 68.0,
+            "temperature": 30.0
+          },
+          {
+            "id": "SAMPLE_READING_002",
+            "farmer_id": "F_SAMPLE_001",
+            "device_id": "ESP32_SAMPLE_001",
+            "timestamp": "2026-12-10T06:00:00Z",
+            "pH": 6.7,
+            "moisture": 52.0,
+            "N": 75.0,
+            "P": 42.0,
+            "K": 65.0,
+            "temperature": 29.0
+          }
+        ]
+      },
+      "empty_response": {
+        "total_readings": 0,
+        "readings": []
+      }
+    },
+    {
+      "name": "Initialize Farmer Profile",
+      "method": "POST",
+      "path": "/api/farmer/profile/initialize",
+      "authentication_required": true,
+      "request": null,
+      "status_code": 200,
+      "response": {
+        "uid": "SAMPLE_FIREBASE_UID",
+        "farmer_id": "F_SAMPLE_001",
+        "email": "farmer@example.com"
+      }
+    },
+    {
+      "name": "Get Farmer Profile",
+      "method": "GET",
+      "path": "/api/farmer/profile",
+      "authentication_required": true,
+      "status_code": 200,
+      "response": {
+        "uid": "SAMPLE_FIREBASE_UID",
+        "farmer_id": "F_SAMPLE_001",
+        "email": "farmer@example.com"
+      }
+    },
+    {
+      "name": "Latest Soil Crop Prediction",
+      "method": "GET",
+      "path": "/api/crops/predict/latest",
+      "authentication_required": true,
+      "query_parameters": {
+        "latitude": 26.9124,
+        "longitude": 75.7873
+      },
+      "status_code": 200,
+      "response": {
+        "recommendations": [
+          {
+            "crop": "rice",
+            "confidence": 82.5
+          },
+          {
+            "crop": "maize",
+            "confidence": 12.5
+          },
+          {
+            "crop": "cotton",
+            "confidence": 5.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Farmer Dashboard",
+      "method": "GET",
+      "path": "/api/dashboard",
+      "authentication_required": true,
+      "query_parameters": {
+        "latitude": 26.9124,
+        "longitude": 75.7873
+      },
+      "status_code": 200,
+      "response": {
+        "farmer": {
+          "uid": "SAMPLE_FIREBASE_UID",
+          "farmer_id": "F_SAMPLE_001",
+          "email": "farmer@example.com"
+        },
+        "soil": {
+          "id": "SAMPLE_READING_001",
+          "farmer_id": "F_SAMPLE_001",
+          "device_id": "ESP32_SAMPLE_001",
+          "timestamp": "2026-12-10T07:00:00Z",
+          "pH": 6.8,
+          "moisture": 55.0,
+          "N": 78.0,
+          "P": 45.0,
+          "K": 68.0,
+          "temperature": 30.0
+        },
+        "weather": {
+          "temperature": 25.5,
+          "humidity": 65.0,
+          "rainfall": 12.4,
+          "rainfall_period": "16-day forecast (mm)",
+          "time": "2026-12-10"
+        },
+        "crops": {
+          "recommendations": [
+            {
+              "crop": "rice",
+              "confidence": 82.5
+            },
+            {
+              "crop": "maize",
+              "confidence": 12.5
+            },
+            {
+              "crop": "cotton",
+              "confidence": 5.0
+            }
+          ]
+        }
+      },
+      "partial_response": {
+        "farmer": {
+          "uid": "SAMPLE_FIREBASE_UID",
+          "farmer_id": "F_SAMPLE_001",
+          "email": "farmer@example.com"
+        },
+        "soil": null,
+        "weather": null,
+        "crops": null
+      }
+    },
+    {
+      "name": "Pair Device",
+      "method": "POST",
+      "path": "/api/devices/pair",
+      "authentication_required": true,
+      "request": {
+        "device_id": "ESP32_SAMPLE_001",
+        "pairing_code": "<DEVICE_PAIRING_CODE>"
+      },
+      "status_code": 200,
+      "response": {
+        "device_id": "ESP32_SAMPLE_001",
+        "owner_uid": "SAMPLE_FIREBASE_UID",
+        "farmer_id": "F_SAMPLE_001",
+        "status": "paired"
+      }
+    },
+    {
+      "name": "Get Farmer Devices",
+      "method": "GET",
+      "path": "/api/devices",
+      "authentication_required": true,
+      "status_code": 200,
+      "response": {
+        "total_devices": 1,
+        "devices": [
+          {
+            "device_id": "ESP32_SAMPLE_001",
+            "owner_uid": "SAMPLE_FIREBASE_UID",
+            "farmer_id": "F_SAMPLE_001",
+            "status": "paired",
+            "created_at": "2026-12-10T06:00:00Z",
+            "paired_at": "2026-12-10T06:05:00Z"
+          }
+        ]
+      },
+      "empty_response": {
+        "total_devices": 0,
+        "devices": []
+      }
+    },
+    {
+      "name": "Verify Device Ownership",
+      "method": "GET",
+      "path": "/api/devices/{device_id}/ownership",
+      "authentication_required": true,
+      "status_code": 200,
+      "response": {
+        "device_id": "ESP32_SAMPLE_001",
+        "is_owner": true
+      },
+      "non_owner_response": {
+        "device_id": "ESP32_SAMPLE_001",
+        "is_owner": false
+      }
+    }
+  ],
+  "error_responses": [
+    {
+      "status_code": 401,
+      "response": {
+        "detail": "Authentication token required."
+      }
+    },
+    {
+      "status_code": 401,
+      "response": {
+        "detail": "Invalid or expired authentication token."
+      }
+    },
+    {
+      "status_code": 403,
+      "response": {
+        "detail": "Invalid farmer profile."
+      }
+    },
+    {
+      "status_code": 403,
+      "response": {
+        "detail": "Device pairing failed."
+      }
+    },
+    {
+      "status_code": 404,
+      "response": {
+        "detail": "No soil readings found."
+      }
+    },
+    {
+      "status_code": 422,
+      "response": {
+        "detail": "Invalid device ID."
+      }
+    },
+    {
+      "status_code": 422,
+      "response": {
+        "detail": "Invalid device pairing request."
+      }
+    },
+    {
+      "status_code": 422,
+      "response": {
+        "detail": "Crop prediction inputs are invalid."
+      }
+    },
+    {
+      "status_code": 422,
+      "response": {
+        "detail": "Invalid crop prediction input."
+      }
+    },
+    {
+      "status_code": 422,
+      "response": {
+        "detail": [
+          {
+            "type": "missing",
+            "loc": ["body", "N"],
+            "msg": "Field required",
+            "input": {}
+          }
+        ]
+      }
+    },
+    {
+      "status_code": 502,
+      "response": {
+        "detail": "Weather service unavailable."
+      }
+    },
+    {
+      "status_code": 502,
+      "response": {
+        "detail": "Invalid response from weather service."
+      }
+    },
+    {
+      "status_code": 503,
+      "response": {
+        "detail": "Crop prediction model is unavailable."
+      }
+    },
+    {
+      "status_code": 503,
+      "response": {
+        "detail": "Crop prediction model unavailable."
+      }
+    }
+  ]
+}
