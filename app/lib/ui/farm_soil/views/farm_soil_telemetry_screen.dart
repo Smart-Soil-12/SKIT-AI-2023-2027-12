@@ -17,6 +17,109 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
     ]);
   }
 
+  Future<void> _showDevicePairingDialog(
+    BuildContext context,
+    SmartSoilScope scope,
+  ) async {
+    final deviceController = TextEditingController(text: 'ESP32_SAMPLE_001');
+    final codeController = TextEditingController();
+    final isHindi = scope.language.currentLocale == 'hi';
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        String? statusMessage;
+        bool isError = false;
+        bool isSubmitting = false;
+
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                isHindi ? 'ESP32 सेंसर नोड जोड़ें' : 'Pair ESP32 Sensor Node',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: deviceController,
+                    decoration: const InputDecoration(
+                      labelText: 'Device ID',
+                      hintText: 'ESP32_SAMPLE_001',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: codeController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Pairing Code',
+                      hintText: 'Enter node pairing code',
+                    ),
+                  ),
+                  if (statusMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      statusMessage!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isError
+                            ? AppTheme.statusCritical
+                            : AppTheme.statusOptimal,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: Text(isHindi ? 'बंद करें' : 'Close'),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            isSubmitting = true;
+                            statusMessage = null;
+                          });
+                          final paired = await scope.backendClient.pairDevice(
+                            deviceId: deviceController.text,
+                            pairingCode: codeController.text,
+                          );
+                          setDialogState(() {
+                            isSubmitting = false;
+                            if (paired != null && paired.isPaired) {
+                              isError = false;
+                              statusMessage =
+                                  'Paired ${paired.deviceId} (${paired.status})';
+                            } else {
+                              isError = true;
+                              statusMessage =
+                                  scope.backendClient.lastError?.message ??
+                                      'Pairing queued in offline simulation mode.';
+                            }
+                          });
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: SmartSoilTheme.forestGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isHindi ? 'जोड़ें' : 'Pair Node'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    deviceController.dispose();
+    codeController.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = SmartSoilScope.of(context);
@@ -68,6 +171,11 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.link_rounded, color: SmartSoilTheme.forestGreen),
+                  tooltip: lang.tr('pair_device'),
+                  onPressed: () => _showDevicePairingDialog(context, scope),
                 ),
                 IconButton(
                   icon: const Icon(Icons.cloud_sync_rounded, color: SmartSoilTheme.forestGreen),
