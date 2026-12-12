@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/agronomic_advisory_service.dart';
 import '../../../core/services/ml_engine_service.dart';
+import '../../../data/models/crop_recommendation_model.dart';
+import '../../../data/models/weather_forecast_model.dart';
 import '../../../domain/models/soil_reading.dart';
 
 class ChatMessage {
@@ -18,18 +21,41 @@ class ChatMessage {
 
 class AiChatViewModel extends ChangeNotifier {
   final MLEngineService _mlEngine;
+  final AgronomicAdvisoryService _advisoryService;
   final List<ChatMessage> _messages = [];
+  MultiAgentInsightBundle? _latestAgentInsights;
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
+  MultiAgentInsightBundle? get latestAgentInsights => _latestAgentInsights;
 
-  AiChatViewModel({MLEngineService? mlEngine})
-      : _mlEngine = mlEngine ?? MLEngineService() {
+  AiChatViewModel({
+    MLEngineService? mlEngine,
+    AgronomicAdvisoryService? advisoryService,
+  })  : _mlEngine = mlEngine ?? MLEngineService(),
+        _advisoryService = advisoryService ?? const AgronomicAdvisoryService() {
     _messages.add(
       ChatMessage(
         sender: 'ai',
         text: 'Hello! I am your Smart Soil AI Assistant. Ask me anything about crop diseases, soil fertility, or fertilizer schedules. / नमस्ते! मैं आपका स्मार्ट सॉइल एआई सहायक हूँ।',
       ),
     );
+  }
+
+  /// Generates structured Soil Analyst and Weather Planner agent outputs
+  /// from live telemetry and meteorological forecasts (Sprint 9 interface flow).
+  MultiAgentInsightBundle refreshAgentInsights({
+    required SoilReading soil,
+    required WeatherForecastModel weather,
+    CropRecommendationItem? topCrop,
+  }) {
+    final bundle = _advisoryService.buildAgentInsights(
+      reading: soil,
+      weather: weather,
+      topCrop: topCrop,
+    );
+    _latestAgentInsights = bundle;
+    notifyListeners();
+    return bundle;
   }
 
   void sendMessage(String query, {SoilReading? currentSoil}) {

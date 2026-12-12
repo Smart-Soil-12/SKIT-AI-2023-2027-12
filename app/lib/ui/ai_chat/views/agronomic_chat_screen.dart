@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
+import '../../../core/services/agronomic_advisory_service.dart';
 import '../../../core/state/smart_soil_scope.dart';
+import '../../../data/models/weather_forecast_model.dart';
 import '../view_models/ai_chat_view_model.dart';
 
 /// Conversational Agronomic AI Chatbot Screen ("Ask AI / Aksara").
+/// Also hosts Sprint 9 structured Soil Analyst & Weather Planner agent cards.
 class AgronomicChatScreen extends StatefulWidget {
   const AgronomicChatScreen({super.key});
 
@@ -22,10 +25,10 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
     super.dispose();
   }
 
-  void _send(AiChatViewModel vm) {
+  void _send(AiChatViewModel vm, SmartSoilScope scope) {
     final text = _controller.text;
     if (text.trim().isNotEmpty) {
-      vm.sendMessage(text);
+      vm.sendMessage(text, currentSoil: scope.dashboard.reading);
       _controller.clear();
       Future.delayed(const Duration(milliseconds: 200), () {
         if (_scrollController.hasClients) {
@@ -43,10 +46,21 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
   Widget build(BuildContext context) {
     final scope = SmartSoilScope.of(context);
     final lang = scope.language;
+    final isHindi = lang.currentLocale == 'hi';
     final chatVm = scope.chat;
+
+    final insights = chatVm.latestAgentInsights ??
+        const AgronomicAdvisoryService().buildAgentInsights(
+          reading: scope.dashboard.reading,
+          weather: scope.weather.forecast,
+          topCrop: scope.cropVm.top3Crops.isNotEmpty
+              ? scope.cropVm.top3Crops.first
+              : null,
+        );
 
     return Column(
       children: [
+        _buildMultiAgentBanner(scope, chatVm, insights, isHindi),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           color: Colors.white,
@@ -54,11 +68,11 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildPromptChip(chatVm, lang.tr('chip_fungal')),
+                _buildPromptChip(chatVm, scope, lang.tr('chip_fungal')),
                 const SizedBox(width: 8),
-                _buildPromptChip(chatVm, lang.tr('chip_npk')),
+                _buildPromptChip(chatVm, scope, lang.tr('chip_npk')),
                 const SizedBox(width: 8),
-                _buildPromptChip(chatVm, lang.tr('chip_moisture')),
+                _buildPromptChip(chatVm, scope, lang.tr('chip_moisture')),
               ],
             ),
           ),
@@ -93,7 +107,7 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
-                    onSubmitted: (_) => _send(chatVm),
+                    onSubmitted: (_) => _send(chatVm, scope),
                     decoration: InputDecoration(
                       hintText: lang.tr('chat_placeholder'),
                       hintStyle: const TextStyle(fontSize: 13, color: SmartSoilTheme.textMuted),
@@ -113,7 +127,7 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                   radius: 20,
                   child: IconButton(
                     icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-                    onPressed: () => _send(chatVm),
+                    onPressed: () => _send(chatVm, scope),
                   ),
                 ),
               ],
@@ -124,12 +138,153 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
     );
   }
 
-  Widget _buildPromptChip(AiChatViewModel vm, String text) {
+  Widget _buildMultiAgentBanner(
+    SmartSoilScope scope,
+    AiChatViewModel chatVm,
+    MultiAgentInsightBundle insights,
+    bool isHindi,
+  ) {
+    final weatherColor =
+        insights.weatherPlanner.riskLevel == WeatherRiskLevel.high
+            ? AppTheme.statusCritical
+            : insights.weatherPlanner.riskLevel == WeatherRiskLevel.moderate
+                ? AppTheme.statusWarning
+                : AppTheme.statusOptimal;
+
+    return Container(
+      color: SmartSoilTheme.creamBackground,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isHindi
+                    ? 'मल्टी-एजेंट अंतर्दृष्टि (${insights.topCropName})'
+                    : 'Multi-Agent Insights (${insights.topCropName})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: SmartSoilTheme.textDark,
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () {
+                  chatVm.refreshAgentInsights(
+                    soil: scope.dashboard.reading,
+                    weather: scope.weather.forecast,
+                    topCrop: scope.cropVm.top3Crops.isNotEmpty
+                        ? scope.cropVm.top3Crops.first
+                        : null,
+                  );
+                },
+                icon: const Icon(Icons.auto_awesome, size: 14),
+                label: Text(
+                  isHindi ? 'रीफ़्रेश' : 'Refresh Agents',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _agentMiniCard(
+                  title: isHindi ? 'मृदा विश्लेषक एजेंट' : 'Soil Analyst Agent',
+                  badge: '${insights.soilAnalyst.healthScore}/100',
+                  body: isHindi
+                      ? insights.soilAnalyst.findingsHi.first
+                      : insights.soilAnalyst.findingsEn.first,
+                  color: SmartSoilTheme.forestGreen,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _agentMiniCard(
+                  title: isHindi ? 'मौसम योजना एजेंट' : 'Weather Planner Agent',
+                  badge: insights.weatherPlanner.riskLevel.name.toUpperCase(),
+                  body: isHindi
+                      ? insights.weatherPlanner.outlookHi
+                      : insights.weatherPlanner.outlookEn,
+                  color: weatherColor,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _agentMiniCard({
+    required String title,
+    required String badge,
+    required String body,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ),
+              Text(
+                badge,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: SmartSoilTheme.textDark,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPromptChip(AiChatViewModel vm, SmartSoilScope scope, String text) {
     return ActionChip(
       label: Text(text),
       labelStyle: const TextStyle(fontSize: 11, color: SmartSoilTheme.forestGreen, fontWeight: FontWeight.bold),
       backgroundColor: SmartSoilTheme.forestGreen.withOpacity(0.08),
-      onPressed: () => vm.sendMessage(text),
+      onPressed: () => vm.sendMessage(text, currentSoil: scope.dashboard.reading),
       side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     );

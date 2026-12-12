@@ -4,6 +4,7 @@ import '../../../core/state/smart_soil_scope.dart';
 import '../../../data/models/crop_recommendation_model.dart';
 import '../../core/app_theme.dart';
 import '../../dashboard/widgets/crop_recommendation_card.dart';
+import '../widgets/fertilizer_dosage_card.dart';
 import '../widgets/irrigation_advisory_card.dart';
 import '../widgets/soil_health_breakdown_card.dart';
 
@@ -155,6 +156,12 @@ class _RecommendationAdvisoryScreenState
           IrrigationAdvisoryCard(
             reading: soil,
             weather: scope.weather.forecast,
+            selectedCrop: activeCrop,
+            isHindi: isHindi,
+          ),
+          const SizedBox(height: 14),
+          FertilizerDosageCard(
+            reading: soil,
             selectedCrop: activeCrop,
             isHindi: isHindi,
           ),
