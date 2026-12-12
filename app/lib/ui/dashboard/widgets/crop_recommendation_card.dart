@@ -8,11 +8,13 @@ import 'crop_detail_bottom_sheet.dart';
 class CropRecommendationCard extends StatelessWidget {
   final CropRecommendationResult recommendationResult;
   final VoidCallback? onRefresh;
+  final VoidCallback? onOpenFullAdvisory;
 
   const CropRecommendationCard({
     super.key,
     required this.recommendationResult,
     this.onRefresh,
+    this.onOpenFullAdvisory,
   });
 
   @override
@@ -85,6 +87,24 @@ class CropRecommendationCard extends StatelessWidget {
               }),
             const Divider(height: 24),
             _buildTelemetrySummaryFootnote(context),
+            if (onOpenFullAdvisory != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: onOpenFullAdvisory,
+                  icon: const Icon(Icons.analytics_outlined, size: 18),
+                  label: const Text('Full Soil Health, Irrigation & Fertilizer Plan'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.green.shade800,
+                    side: BorderSide(color: Colors.green.shade300),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -231,16 +251,24 @@ class CropRecommendationCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          'Soil Baseline: N:$n P:$p K:$k | pH:$ph',
-          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+        Expanded(
+          child: Text(
+            'Soil Baseline: N:$n P:$p K:$k | pH:$ph',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
         ),
-        Text(
-          'Target: High Harvest Yield',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: Colors.green.shade700,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            'Target: High Harvest Yield',
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.green.shade700,
+            ),
           ),
         ),
       ],

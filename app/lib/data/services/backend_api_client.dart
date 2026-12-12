@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../models/backend_models.dart';
 import '../models/cloud_soil_record_model.dart';
 import '../models/weather_forecast_model.dart';
 import 'http_transport.dart';
@@ -13,14 +14,25 @@ typedef ApiHttpExecutor = Future<String?> Function({
   Duration timeout,
 });
 
+/// Status-aware HTTP execution callback supporting structured HTTP error handling.
+typedef ApiStatusHttpExecutor = Future<HttpTransportResult?> Function({
+  required String method,
+  required Uri uri,
+  Map<String, String>? headers,
+  String? body,
+  Duration timeout,
+});
+
 /// HTTP Client that interacts with Chetan Singh's FastAPI / Firebase Cloud Backend.
-/// Matches endpoints defined in `backend/src/api.py`, `backend/src/firebase_service.py`,
-/// `backend/src/weather_service.py`, and `backend/src/ml/predict_crop.py`.
+/// Matches all 12 endpoints documented in `backend/docs/API_INTEGRATION.md`,
+/// `backend/src/api.py`, and `backend/src/response_models.py`.
 class BackendApiClient {
   final String baseUrl;
   final bool enableLiveNetwork;
-  final ApiHttpExecutor _httpExecutor;
+  final ApiHttpExecutor? _httpExecutor;
+  final ApiStatusHttpExecutor? _statusHttpExecutor;
   String? _authToken;
+  BackendApiException? _lastError;
 
   /// Exact 6-feature ML bounds from `backend/src/ml/predict_crop.py` (`FEATURE_RANGES`).
   static const Map<String, List<double>> mlFeatureRanges = {
@@ -36,15 +48,21 @@ class BackendApiClient {
     this.baseUrl = 'http://10.0.2.2:8000',
     this.enableLiveNetwork = false,
     ApiHttpExecutor? httpExecutor,
-  }) : _httpExecutor = httpExecutor ?? executeHttpRequest;
+    ApiStatusHttpExecutor? statusHttpExecutor,
+  })  : _httpExecutor = httpExecutor,
+        _statusHttpExecutor = statusHttpExecutor;
 
-  void setAuthToken(String token) {
+  void setAuthToken(String? token) {
     _authToken = token;
   }
 
+  String? get authToken => _authToken;
+  BackendApiException? get lastError => _lastError;
+
   Map<String, String> get headers => {
         'Content-Type': 'application/json',
-        if (_authToken != null) 'Authorization': 'Bearer $_authToken',
+        if (_authToken != null && _authToken!.isNotEmpty)
+          'Authorization': 'Bearer $_authToken',
       };
 
   Future<String?> _performRequest(
@@ -53,7 +71,9 @@ class BackendApiClient {
     Map<String, String>? queryParams,
     Map<String, dynamic>? body,
   }) async {
-    if (!enableLiveNetwork && _httpExecutor == executeHttpRequest) {
+    if (!enableLiveNetwork &&
+        _httpExecutor == null &&
+        _statusHttpExecutor == null) {
       return null;
     }
     final parsed = Uri.parse(baseUrl);
@@ -64,12 +84,80 @@ class BackendApiClient {
       path: path,
       queryParameters: queryParams,
     );
-    return _httpExecutor(
+    final encodedBody = body != null ? jsonEncode(body) : null;
+
+    final statusExec = _statusHttpExecutor;
+    if (statusExec != null) {
+      final result = await statusExec(
+        method: method,
+        uri: uri,
+        headers: headers,
+        body: encodedBody,
+      );
+      return _unwrapTransportResult(result);
+    }
+
+    final httpExec = _httpExecutor;
+    if (httpExec != null) {
+      _lastError = null;
+      return httpExec(
+        method: method,
+        uri: uri,
+        headers: headers,
+        body: encodedBody,
+      );
+    }
+
+    final result = await executeHttpWithStatus(
       method: method,
       uri: uri,
       headers: headers,
-      body: body != null ? jsonEncode(body) : null,
+      body: encodedBody,
     );
+    return _unwrapTransportResult(result);
+  }
+
+  String? _unwrapTransportResult(HttpTransportResult? result) {
+    if (result == null) return null;
+    if (result.isSuccess) {
+      _lastError = null;
+      return result.body;
+    }
+    dynamic detail;
+    try {
+      final decoded = jsonDecode(result.body);
+      if (decoded is Map<String, dynamic>) {
+        detail = decoded['detail'];
+      }
+    } catch (_) {
+      detail = result.body;
+    }
+    _lastError = BackendApiException(
+      statusCode: result.statusCode,
+      message: BackendApiException.extractDetail(detail, result.statusCode),
+    );
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _performJsonMapRequest(
+    String method,
+    String path, {
+    Map<String, String>? queryParams,
+    Map<String, dynamic>? body,
+  }) async {
+    final raw = await _performRequest(
+      method,
+      path,
+      queryParams: queryParams,
+      body: body,
+    );
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Validates and clamps the 6 inputs required by FastAPI `CropPredictionRequest`.
@@ -200,13 +288,118 @@ class BackendApiClient {
     return null;
   }
 
-  /// Simulates fetching the latest soil record from Firestore collection "soil_readings".
-  /// Corresponds to Chetan's `get_latest_soil_reading()`.
+  /// Queries `POST /api/farmer/profile/initialize` using Bearer Firebase ID token.
+  Future<FarmerProfileModel?> initializeFarmerProfile() async {
+    final decoded =
+        await _performJsonMapRequest('POST', '/api/farmer/profile/initialize');
+    if (decoded == null) return null;
+    return FarmerProfileModel.fromJson(decoded);
+  }
+
+  /// Queries `GET /api/farmer/profile` using Bearer Firebase ID token.
+  Future<FarmerProfileModel?> fetchFarmerProfile() async {
+    final decoded = await _performJsonMapRequest('GET', '/api/farmer/profile');
+    if (decoded == null) return null;
+    return FarmerProfileModel.fromJson(decoded);
+  }
+
+  /// Queries `GET /api/soil/latest` for the authenticated farmer's latest telemetry.
+  Future<CloudSoilRecordModel?> fetchLatestSoilReading() async {
+    final decoded = await _performJsonMapRequest('GET', '/api/soil/latest');
+    if (decoded == null) return null;
+    return CloudSoilRecordModel.fromFirestore(
+      decoded,
+      decoded['id']?.toString() ?? 'latest',
+    );
+  }
+
+  /// Queries `GET /api/soil/history` returning newest-to-oldest soil readings.
+  Future<List<CloudSoilRecordModel>> fetchSoilHistory({int limit = 20}) async {
+    final decoded = await _performJsonMapRequest('GET', '/api/soil/history');
+    if (decoded == null) return const [];
+    final rawReadings = decoded['readings'];
+    if (rawReadings is! List) return const [];
+    return rawReadings
+        .whereType<Map<String, dynamic>>()
+        .take(limit)
+        .map(
+          (item) => CloudSoilRecordModel.fromFirestore(
+            item,
+            item['id']?.toString() ?? 'hist_item',
+          ),
+        )
+        .toList();
+  }
+
+  /// Queries `GET /api/dashboard` combining farmer, soil, weather, and crops.
+  /// Handles nullable `soil`, `weather`, and `crops` per API_INTEGRATION.md.
+  Future<DashboardPayloadModel?> fetchFarmerDashboard({
+    double latitude = 26.9124,
+    double longitude = 75.7873,
+  }) async {
+    final decoded = await _performJsonMapRequest(
+      'GET',
+      '/api/dashboard',
+      queryParams: {
+        'latitude': latitude.toString(),
+        'longitude': longitude.toString(),
+      },
+    );
+    if (decoded == null) return null;
+    return DashboardPayloadModel.fromJson(decoded);
+  }
+
+  /// Pairs an ESP32 node with the authenticated farmer via `POST /api/devices/pair`.
+  Future<PairedDeviceModel?> pairDevice({
+    required String deviceId,
+    required String pairingCode,
+  }) async {
+    final decoded = await _performJsonMapRequest(
+      'POST',
+      '/api/devices/pair',
+      body: {
+        'device_id': deviceId.trim(),
+        'pairing_code': pairingCode.trim(),
+      },
+    );
+    if (decoded == null) return null;
+    return PairedDeviceModel.fromJson(decoded);
+  }
+
+  /// Lists paired devices owned by the authenticated farmer via `GET /api/devices`.
+  Future<List<PairedDeviceModel>> fetchFarmerDevices() async {
+    final decoded = await _performJsonMapRequest('GET', '/api/devices');
+    if (decoded == null) return const [];
+    final rawDevices = decoded['devices'];
+    if (rawDevices is! List) return const [];
+    return rawDevices
+        .whereType<Map<String, dynamic>>()
+        .map(PairedDeviceModel.fromJson)
+        .toList();
+  }
+
+  /// Checks device ownership via `GET /api/devices/{device_id}/ownership`.
+  Future<DeviceOwnershipStatus?> verifyDeviceOwnership(String deviceId) async {
+    final encodedId = Uri.encodeComponent(deviceId.trim());
+    final decoded = await _performJsonMapRequest(
+      'GET',
+      '/api/devices/$encodedId/ownership',
+    );
+    if (decoded == null) return null;
+    return DeviceOwnershipStatus.fromJson(decoded);
+  }
+
+  /// Fetches the latest soil record from FastAPI (`GET /api/soil/latest`) when
+  /// reachable, falling back seamlessly to offline resilience data.
   Future<Map<String, dynamic>?> fetchLatestReadingFromCloud({
     required String farmerId,
     required String deviceId,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+    final liveMap = await _performJsonMapRequest('GET', '/api/soil/latest');
+    if (liveMap != null && liveMap['pH'] != null) {
+      return liveMap;
+    }
+    await Future.delayed(const Duration(milliseconds: 150));
     return {
       'id': 'doc_${DateTime.now().millisecondsSinceEpoch}',
       'farmer_id': farmerId,
@@ -225,7 +418,7 @@ class BackendApiClient {
 
   /// Simulates posting a validated telemetry record to Chetan's `save_soil_reading()`.
   Future<String> postSoilReadingToCloud(CloudSoilRecordModel record) async {
-    await Future.delayed(const Duration(milliseconds: 350));
+    await Future.delayed(const Duration(milliseconds: 150));
     final payload = {
       'farmer_id': record.farmerId,
       'device_id': record.deviceId,
@@ -240,13 +433,21 @@ class BackendApiClient {
     return 'doc_${DateTime.now().millisecondsSinceEpoch}_${payload["farmer_id"]}';
   }
 
-  /// Simulates fetching structured historical soil readings for an authenticated farmer.
-  /// Corresponds to Chetan's `get_farmer_soil_readings(farmer_id)`.
+  /// Fetches historical soil readings from FastAPI (`GET /api/soil/history`)
+  /// when live, falling back cleanly to offline cached history.
   Future<List<Map<String, dynamic>>> fetchFarmerHistoricalReadingsFromCloud({
     required String farmerId,
     int limit = 10,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+    final liveHistory = await _performJsonMapRequest('GET', '/api/soil/history');
+    if (liveHistory != null && liveHistory['readings'] is List) {
+      final list = (liveHistory['readings'] as List)
+          .whereType<Map<String, dynamic>>()
+          .take(limit)
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    await Future.delayed(const Duration(milliseconds: 150));
     final now = DateTime.now().toUtc();
     return [
       {

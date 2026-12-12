@@ -4,6 +4,7 @@ import '../../../core/state/smart_soil_scope.dart';
 import '../../dashboard/widgets/soil_health_gauge_card.dart';
 import '../../dashboard/widgets/sensor_metric_card.dart';
 import '../../dashboard/widgets/soil_telemetry_trend_card.dart';
+import '../../recommendations/widgets/irrigation_advisory_card.dart';
 
 /// Full Multi-Sensor Farm Telemetry & IoT Node Screen.
 class FarmSoilTelemetryScreen extends StatelessWidget {
@@ -15,6 +16,109 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
       scope.telemetryRepo.fetchHistoricalTimeSeries('farmer_chaitanya_01'),
       scope.cropVm.refreshFromLatestCloud('farmer_chaitanya_01'),
     ]);
+  }
+
+  Future<void> _showDevicePairingDialog(
+    BuildContext context,
+    SmartSoilScope scope,
+  ) async {
+    final deviceController = TextEditingController(text: 'ESP32_SAMPLE_001');
+    final codeController = TextEditingController();
+    final isHindi = scope.language.currentLocale == 'hi';
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        String? statusMessage;
+        bool isError = false;
+        bool isSubmitting = false;
+
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                isHindi ? 'ESP32 सेंसर नोड जोड़ें' : 'Pair ESP32 Sensor Node',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: deviceController,
+                    decoration: const InputDecoration(
+                      labelText: 'Device ID',
+                      hintText: 'ESP32_SAMPLE_001',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: codeController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Pairing Code',
+                      hintText: 'Enter node pairing code',
+                    ),
+                  ),
+                  if (statusMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      statusMessage!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isError
+                            ? AppTheme.statusCritical
+                            : AppTheme.statusOptimal,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: Text(isHindi ? 'बंद करें' : 'Close'),
+                ),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            isSubmitting = true;
+                            statusMessage = null;
+                          });
+                          final paired = await scope.backendClient.pairDevice(
+                            deviceId: deviceController.text,
+                            pairingCode: codeController.text,
+                          );
+                          setDialogState(() {
+                            isSubmitting = false;
+                            if (paired != null && paired.isPaired) {
+                              isError = false;
+                              statusMessage =
+                                  'Paired ${paired.deviceId} (${paired.status})';
+                            } else {
+                              isError = true;
+                              statusMessage =
+                                  scope.backendClient.lastError?.message ??
+                                      'Pairing queued in offline simulation mode.';
+                            }
+                          });
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: SmartSoilTheme.forestGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isHindi ? 'जोड़ें' : 'Pair Node'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    deviceController.dispose();
+    codeController.dispose();
   }
 
   @override
@@ -70,6 +174,11 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  icon: const Icon(Icons.link_rounded, color: SmartSoilTheme.forestGreen),
+                  tooltip: lang.tr('pair_device'),
+                  onPressed: () => _showDevicePairingDialog(context, scope),
+                ),
+                IconButton(
                   icon: const Icon(Icons.cloud_sync_rounded, color: SmartSoilTheme.forestGreen),
                   tooltip: 'Sync Live Cloud Telemetry',
                   onPressed: vm.isLoading ? null : () => _syncTelemetryAndCrops(scope),
@@ -101,6 +210,14 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
           const SizedBox(height: 14),
           SoilTelemetryTrendCard(
             historicalData: scope.telemetryRepo.buildTrendSeries('farmer_chaitanya_01'),
+          ),
+          const SizedBox(height: 14),
+          IrrigationAdvisoryCard(
+            reading: reading,
+            weather: scope.weather.forecast,
+            selectedCrop:
+                scope.cropVm.top3Crops.isNotEmpty ? scope.cropVm.top3Crops.first : null,
+            isHindi: lang.currentLocale == 'hi',
           ),
           const SizedBox(height: 14),
           SensorMetricCard(

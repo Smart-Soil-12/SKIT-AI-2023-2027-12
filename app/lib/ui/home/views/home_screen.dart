@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/state/smart_soil_scope.dart';
 import '../../dashboard/widgets/crop_recommendation_card.dart';
+import '../../recommendations/views/recommendation_advisory_screen.dart';
 import '../widgets/hero_crop_scanner_card.dart';
 import '../widgets/weather_risk_card.dart';
 import '../widgets/soil_telemetry_summary.dart';
@@ -51,6 +52,13 @@ class HomeScreen extends StatelessWidget {
                 temperature: scope.weather.forecast.temperature,
                 humidity: scope.weather.forecast.humidity,
               ),
+              onOpenFullAdvisory: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const RecommendationAdvisoryScreen(),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
           ],

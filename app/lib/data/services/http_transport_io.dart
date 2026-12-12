@@ -2,9 +2,21 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Native `dart:io` HTTP transport for Android/Desktop FastAPI communication.
-/// Returns response body on HTTP 2xx, or null if server is unreachable.
-Future<String?> executeHttpRequest({
+/// Structured HTTP response wrapper supporting status-aware error handling.
+class HttpTransportResult {
+  final int statusCode;
+  final String body;
+
+  const HttpTransportResult({
+    required this.statusCode,
+    required this.body,
+  });
+
+  bool get isSuccess => statusCode >= 200 && statusCode < 300;
+}
+
+/// Native `dart:io` HTTP transport returning status code and response body.
+Future<HttpTransportResult?> executeHttpWithStatus({
   required String method,
   required Uri uri,
   Map<String, String>? headers,
@@ -21,13 +33,35 @@ Future<String?> executeHttpRequest({
     final response = await request.close().timeout(timeout);
     final responseBody =
         await response.transform(utf8.decoder).join().timeout(timeout);
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return responseBody;
-    }
-    return null;
+    return HttpTransportResult(
+      statusCode: response.statusCode,
+      body: responseBody,
+    );
   } catch (_) {
     return null;
   } finally {
     client.close(force: true);
   }
+}
+
+/// Native `dart:io` HTTP transport for Android/Desktop FastAPI communication.
+/// Returns response body on HTTP 2xx, or null if server is unreachable.
+Future<String?> executeHttpRequest({
+  required String method,
+  required Uri uri,
+  Map<String, String>? headers,
+  String? body,
+  Duration timeout = const Duration(seconds: 4),
+}) async {
+  final result = await executeHttpWithStatus(
+    method: method,
+    uri: uri,
+    headers: headers,
+    body: body,
+    timeout: timeout,
+  );
+  if (result != null && result.isSuccess) {
+    return result.body;
+  }
+  return null;
 }
