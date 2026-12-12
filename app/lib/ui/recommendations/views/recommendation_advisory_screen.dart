@@ -4,6 +4,7 @@ import '../../../core/state/smart_soil_scope.dart';
 import '../../../data/models/crop_recommendation_model.dart';
 import '../../core/app_theme.dart';
 import '../../dashboard/widgets/crop_recommendation_card.dart';
+import '../widgets/irrigation_advisory_card.dart';
 import '../widgets/soil_health_breakdown_card.dart';
 
 /// Dedicated Recommendation, Soil Health, Irrigation & Fertilizer Advisory Screen.
@@ -148,6 +149,13 @@ class _RecommendationAdvisoryScreenState
             cropName: activeCrop?.cropName ?? 'Wheat',
             healthScore: soil.healthScore,
             breakdown: breakdown,
+            isHindi: isHindi,
+          ),
+          const SizedBox(height: 14),
+          IrrigationAdvisoryCard(
+            reading: soil,
+            weather: scope.weather.forecast,
+            selectedCrop: activeCrop,
             isHindi: isHindi,
           ),
           for (final builder in widget.extraSections) ...[

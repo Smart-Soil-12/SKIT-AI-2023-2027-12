@@ -4,6 +4,7 @@ import '../../../core/state/smart_soil_scope.dart';
 import '../../dashboard/widgets/soil_health_gauge_card.dart';
 import '../../dashboard/widgets/sensor_metric_card.dart';
 import '../../dashboard/widgets/soil_telemetry_trend_card.dart';
+import '../../recommendations/widgets/irrigation_advisory_card.dart';
 
 /// Full Multi-Sensor Farm Telemetry & IoT Node Screen.
 class FarmSoilTelemetryScreen extends StatelessWidget {
@@ -209,6 +210,14 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
           const SizedBox(height: 14),
           SoilTelemetryTrendCard(
             historicalData: scope.telemetryRepo.buildTrendSeries('farmer_chaitanya_01'),
+          ),
+          const SizedBox(height: 14),
+          IrrigationAdvisoryCard(
+            reading: reading,
+            weather: scope.weather.forecast,
+            selectedCrop:
+                scope.cropVm.top3Crops.isNotEmpty ? scope.cropVm.top3Crops.first : null,
+            isHindi: lang.currentLocale == 'hi',
           ),
           const SizedBox(height: 14),
           SensorMetricCard(
