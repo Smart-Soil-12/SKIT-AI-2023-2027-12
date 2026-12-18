@@ -122,6 +122,24 @@ class SoilAnalystReport {
     required this.findingsEn,
     required this.findingsHi,
   });
+
+  factory SoilAnalystReport.fromJson(Map<String, dynamic> json) {
+    final findingsEnRaw =
+        (json['findings_en'] ?? json['findings']) as List<dynamic>? ?? const [];
+    final findingsHiRaw =
+        (json['findings_hi'] ?? json['findings']) as List<dynamic>? ?? const [];
+    return SoilAnalystReport(
+      healthScore: (json['health_score'] as num?)?.round().clamp(0, 100) ?? 75,
+      statusEn: json['status_en']?.toString() ??
+          json['status']?.toString() ??
+          'Soil Analysis Ready',
+      statusHi: json['status_hi']?.toString() ??
+          json['status']?.toString() ??
+          'मृदा विश्लेषण तैयार',
+      findingsEn: findingsEnRaw.map((e) => e.toString()).toList(),
+      findingsHi: findingsHiRaw.map((e) => e.toString()).toList(),
+    );
+  }
 }
 
 /// Structured output from Sprint 9's Weather Planner Agent.
@@ -139,6 +157,31 @@ class WeatherPlannerReport {
     required this.windowAdviceEn,
     required this.windowAdviceHi,
   });
+
+  factory WeatherPlannerReport.fromJson(Map<String, dynamic> json) {
+    final rawRisk = (json['risk_level']?.toString() ?? 'low').toLowerCase();
+    final risk = rawRisk == 'high'
+        ? WeatherRiskLevel.high
+        : rawRisk == 'moderate'
+            ? WeatherRiskLevel.moderate
+            : WeatherRiskLevel.low;
+
+    return WeatherPlannerReport(
+      riskLevel: risk,
+      outlookEn: json['outlook_en']?.toString() ??
+          json['outlook']?.toString() ??
+          'Weather conditions stable.',
+      outlookHi: json['outlook_hi']?.toString() ??
+          json['outlook']?.toString() ??
+          'मौसम की स्थिति स्थिर है।',
+      windowAdviceEn: json['window_advice_en']?.toString() ??
+          json['window_advice']?.toString() ??
+          'Maintain scheduled field operations.',
+      windowAdviceHi: json['window_advice_hi']?.toString() ??
+          json['window_advice']?.toString() ??
+          'निर्धारित कृषि कार्य जारी रखें।',
+    );
+  }
 }
 
 /// Unified Sprint 9 Multi-Agent Insight Bundle (Soil Analyst + Weather Planner).
@@ -147,13 +190,32 @@ class MultiAgentInsightBundle {
   final WeatherPlannerReport weatherPlanner;
   final String topCropName;
   final DateTime generatedAt;
+  final bool isFromCloudAgent;
 
   const MultiAgentInsightBundle({
     required this.soilAnalyst,
     required this.weatherPlanner,
     required this.topCropName,
     required this.generatedAt,
+    this.isFromCloudAgent = false,
   });
+
+  factory MultiAgentInsightBundle.fromJson(
+    Map<String, dynamic> json, {
+    bool isFromCloudAgent = true,
+  }) {
+    final soilJson = json['soil_analyst'] as Map<String, dynamic>? ?? const {};
+    final weatherJson =
+        json['weather_planner'] as Map<String, dynamic>? ?? const {};
+    return MultiAgentInsightBundle(
+      soilAnalyst: SoilAnalystReport.fromJson(soilJson),
+      weatherPlanner: WeatherPlannerReport.fromJson(weatherJson),
+      topCropName: json['top_crop']?.toString() ?? 'Wheat',
+      generatedAt: DateTime.tryParse(json['generated_at']?.toString() ?? '') ??
+          DateTime.now(),
+      isFromCloudAgent: isFromCloudAgent,
+    );
+  }
 }
 
 /// Pure-Dart precision agronomy engine backing Sprint 8 (Soil Health,

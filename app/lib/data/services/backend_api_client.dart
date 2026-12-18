@@ -389,6 +389,22 @@ class BackendApiClient {
     return DeviceOwnershipStatus.fromJson(decoded);
   }
 
+  /// Queries multi-agent Soil Analyst & Weather Planner outputs (`GET /api/ai/agents`).
+  /// Returns null cleanly when unavailable so client advisory fallback executes.
+  Future<Map<String, dynamic>?> fetchMultiAgentInsightsMap({
+    double latitude = 26.9124,
+    double longitude = 75.7873,
+  }) async {
+    return _performJsonMapRequest(
+      'GET',
+      '/api/ai/agents',
+      queryParams: {
+        'latitude': latitude.toString(),
+        'longitude': longitude.toString(),
+      },
+    );
+  }
+
   /// Fetches the latest soil record from FastAPI (`GET /api/soil/latest`) when
   /// reachable, falling back seamlessly to offline resilience data.
   Future<Map<String, dynamic>?> fetchLatestReadingFromCloud({
