@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import '../core/state/smart_soil_scope.dart';
 import 'core/app_theme.dart';
 import 'home/views/home_screen.dart';
-import 'scan/views/crop_disease_scan_screen.dart';
 import 'yield/views/yield_prediction_screen.dart';
 import 'ai_chat/views/agronomic_chat_screen.dart';
 import 'farm_soil/views/farm_soil_telemetry_screen.dart';
 
-/// Central 5-Tab Navigation Scaffold with Language Selector & Greeting Header.
+/// Central 4-Tab Navigation Scaffold with Language Selector & Greeting Header.
 class MainNavigationScaffold extends StatefulWidget {
   const MainNavigationScaffold({super.key});
 
@@ -30,10 +29,8 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
 
     final screens = [
       HomeScreen(
-        onNavigateToScan: () => _onTabSelected(1),
-        onNavigateToFarm: () => _onTabSelected(4),
+        onNavigateToFarm: () => _onTabSelected(3),
       ),
-      const CropDiseaseScanScreen(),
       const YieldPredictionScreen(),
       const AgronomicChatScreen(),
       const FarmSoilTelemetryScreen(),
@@ -119,11 +116,6 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
             icon: const Icon(Icons.home_outlined),
             selectedIcon: const Icon(Icons.home_rounded, color: SmartSoilTheme.forestGreen),
             label: lang.tr('tab_home'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.camera_alt_outlined),
-            selectedIcon: const Icon(Icons.camera_alt_rounded, color: SmartSoilTheme.forestGreen),
-            label: lang.tr('tab_scan'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.trending_up_rounded),

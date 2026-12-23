@@ -65,7 +65,7 @@ class _SmartSoilAppStateState extends State<SmartSoilAppState> {
       ..addListener(_onStateChanged);
     scan = ScanViewModel()..addListener(_onStateChanged);
     yieldVm = YieldViewModel()..addListener(_onStateChanged);
-    chat = AiChatViewModel()..addListener(_onStateChanged);
+    chat = AiChatViewModel(apiClient: backendClient)..addListener(_onStateChanged);
   }
 
   void _onStateChanged() {

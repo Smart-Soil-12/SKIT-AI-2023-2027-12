@@ -2,19 +2,17 @@ import 'package:flutter/material.dart';
 import '../../../core/state/smart_soil_scope.dart';
 import '../../dashboard/widgets/crop_recommendation_card.dart';
 import '../../recommendations/views/recommendation_advisory_screen.dart';
-import '../widgets/hero_crop_scanner_card.dart';
 import '../widgets/weather_risk_card.dart';
 import '../widgets/soil_telemetry_summary.dart';
 import '../widgets/farmers_news_section.dart';
 
-/// Primary Smart Soil Home Screen matching the AgriVision layout.
+/// Primary Smart Soil Home Screen displaying Weather Risk, Crop Recommendations,
+/// Soil Telemetry Summary, and Agronomy News.
 class HomeScreen extends StatelessWidget {
-  final VoidCallback onNavigateToScan;
   final VoidCallback onNavigateToFarm;
 
   const HomeScreen({
     super.key,
-    required this.onNavigateToScan,
     required this.onNavigateToFarm,
   });
 
@@ -40,8 +38,6 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
-          HeroCropScannerCard(onOpenScanner: onNavigateToScan),
-          const SizedBox(height: 16),
           const WeatherRiskCard(),
           const SizedBox(height: 16),
           if (cropVm.result != null) ...[

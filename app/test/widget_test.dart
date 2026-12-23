@@ -13,7 +13,7 @@ Widget createTestApp() {
 }
 
 void main() {
-  testWidgets('Smart Soil 5-tab navigation and home screen renders correctly', (WidgetTester tester) async {
+  testWidgets('Smart Soil 4-tab navigation and home screen renders correctly without camera section', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -26,9 +26,10 @@ void main() {
     expect(find.textContaining('Hello, Chaitanya Sharma'), findsOneWidget);
     expect(find.text('Welcome to Smart Soil'), findsOneWidget);
 
-    // Verify Hero Crop Scanner Card
-    expect(find.text('Scan Your Crop'), findsOneWidget);
-    expect(find.text('Open Camera'), findsOneWidget);
+    // Camera/Scan section removed
+    expect(find.text('Scan Your Crop'), findsNothing);
+    expect(find.text('Open Camera'), findsNothing);
+    expect(find.byIcon(Icons.camera_alt_outlined), findsNothing);
 
     // Verify Weather & Risk Card
     expect(find.text('23.4°C'), findsOneWidget);
@@ -36,12 +37,6 @@ void main() {
 
     // Verify Farmers News
     expect(find.text('Farmers News', skipOffstage: false), findsOneWidget);
-
-    // Tap Scan tab via icon
-    await tester.tap(find.byIcon(Icons.camera_alt_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('AI Crop Disease Scanner'), findsOneWidget);
-    expect(find.text('AI Diagnosis Result'), findsOneWidget);
 
     // Tap Yield tab via icon
     await tester.tap(find.byIcon(Icons.trending_up_rounded));
@@ -74,8 +69,6 @@ void main() {
 
     expect(find.textContaining('नमस्ते, Chaitanya Sharma'), findsOneWidget);
     expect(find.text('स्मार्ट सॉइल में आपका स्वागत है'), findsOneWidget);
-    expect(find.text('अपनी फसल स्कैन करें'), findsOneWidget);
-    expect(find.text('कैमरा खोलें'), findsOneWidget);
     expect(find.text('किसान समाचार', skipOffstage: false), findsOneWidget);
   });
 }

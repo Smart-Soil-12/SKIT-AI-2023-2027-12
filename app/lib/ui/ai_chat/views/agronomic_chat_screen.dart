@@ -182,6 +182,7 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                     topCrop: scope.cropVm.top3Crops.isNotEmpty
                         ? scope.cropVm.top3Crops.first
                         : null,
+                    locale: isHindi ? 'hi' : 'en',
                   );
                 },
                 icon: const Icon(Icons.auto_awesome, size: 14),
@@ -199,10 +200,23 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                 child: _agentMiniCard(
                   title: isHindi ? 'मृदा विश्लेषक एजेंट' : 'Soil Analyst Agent',
                   badge: '${insights.soilAnalyst.healthScore}/100',
-                  body: isHindi
-                      ? insights.soilAnalyst.findingsHi.first
-                      : insights.soilAnalyst.findingsEn.first,
+                  body: (isHindi
+                              ? insights.soilAnalyst.findingsHi
+                              : insights.soilAnalyst.findingsEn)
+                          .isNotEmpty
+                      ? (isHindi
+                          ? insights.soilAnalyst.findingsHi.first
+                          : insights.soilAnalyst.findingsEn.first)
+                      : (isHindi
+                          ? insights.soilAnalyst.statusHi
+                          : insights.soilAnalyst.statusEn),
                   color: SmartSoilTheme.forestGreen,
+                  onTap: () => _showAgentDetailsSheet(
+                    context,
+                    insights,
+                    isHindi,
+                    isSoilAgent: true,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -214,6 +228,12 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                       ? insights.weatherPlanner.outlookHi
                       : insights.weatherPlanner.outlookEn,
                   color: weatherColor,
+                  onTap: () => _showAgentDetailsSheet(
+                    context,
+                    insights,
+                    isHindi,
+                    isSoilAgent: false,
+                  ),
                 ),
               ),
             ],
@@ -223,58 +243,153 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
     );
   }
 
+  void _showAgentDetailsSheet(
+    BuildContext context,
+    MultiAgentInsightBundle insights,
+    bool isHindi, {
+    required bool isSoilAgent,
+  }) {
+    final title = isSoilAgent
+        ? (isHindi ? 'मृदा विश्लेषक एजेंट रिपोर्ट' : 'Soil Analyst Agent Report')
+        : (isHindi ? 'मौसम योजना एजेंट रिपोर्ट' : 'Weather Planner Agent Report');
+
+    final findings = isSoilAgent
+        ? (isHindi
+            ? insights.soilAnalyst.findingsHi
+            : insights.soilAnalyst.findingsEn)
+        : [
+            isHindi
+                ? insights.weatherPlanner.outlookHi
+                : insights.weatherPlanner.outlookEn,
+            isHindi
+                ? insights.weatherPlanner.windowAdviceHi
+                : insights.weatherPlanner.windowAdviceEn,
+          ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: SmartSoilTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isSoilAgent
+                  ? (isHindi
+                      ? insights.soilAnalyst.statusHi
+                      : insights.soilAnalyst.statusEn)
+                  : 'Crop: ${insights.topCropName} • Risk: ${insights.weatherPlanner.riskLevel.name.toUpperCase()}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: SmartSoilTheme.forestGreen,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...findings.map(
+              (f) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 16,
+                      color: SmartSoilTheme.forestGreen,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        f,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: SmartSoilTheme.textDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _agentMiniCard({
     required String title,
     required String badge,
     required String body,
     required Color color,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withOpacity(0.28)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: color,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                    ),
                   ),
-                ),
+                  Text(
+                    badge,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 4),
               Text(
-                badge,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: color,
+                body,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: SmartSoilTheme.textDark,
+                  height: 1.25,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            body,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: SmartSoilTheme.textDark,
-              height: 1.25,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
