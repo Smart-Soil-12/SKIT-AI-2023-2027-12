@@ -182,6 +182,7 @@ class _AgronomicChatScreenState extends State<AgronomicChatScreen> {
                     topCrop: scope.cropVm.top3Crops.isNotEmpty
                         ? scope.cropVm.top3Crops.first
                         : null,
+                    locale: isHindi ? 'hi' : 'en',
                   );
                 },
                 icon: const Icon(Icons.auto_awesome, size: 14),

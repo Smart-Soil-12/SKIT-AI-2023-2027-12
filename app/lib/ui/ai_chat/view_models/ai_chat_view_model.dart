@@ -53,6 +53,7 @@ class AiChatViewModel extends ChangeNotifier {
     required SoilReading soil,
     required WeatherForecastModel weather,
     CropRecommendationItem? topCrop,
+    String locale = 'en',
   }) async {
     _isRefreshingAgents = true;
     notifyListeners();
@@ -60,7 +61,13 @@ class AiChatViewModel extends ChangeNotifier {
     try {
       final client = _apiClient;
       if (client != null) {
-        final cloudJson = await client.fetchMultiAgentInsightsMap();
+        final contextPayload = _advisoryService.buildAgentContextPayload(
+          reading: soil,
+          weather: weather,
+          topCrop: topCrop,
+          locale: locale,
+        );
+        final cloudJson = await client.requestMultiAgentInsights(contextPayload);
         if (cloudJson != null &&
             cloudJson['soil_analyst'] is Map &&
             cloudJson['weather_planner'] is Map) {

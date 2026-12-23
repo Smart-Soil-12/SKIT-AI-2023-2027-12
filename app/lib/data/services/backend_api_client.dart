@@ -405,6 +405,29 @@ class BackendApiClient {
     );
   }
 
+  /// Sends live soil & weather context to `POST /api/ai/agents`, falling back
+  /// to `GET /api/ai/agents` when only GET endpoint is enabled.
+  Future<Map<String, dynamic>?> requestMultiAgentInsights(
+    Map<String, dynamic> contextPayload, {
+    double latitude = 26.9124,
+    double longitude = 75.7873,
+  }) async {
+    final postResult = await _performJsonMapRequest(
+      'POST',
+      '/api/ai/agents',
+      queryParams: {
+        'latitude': latitude.toString(),
+        'longitude': longitude.toString(),
+      },
+      body: contextPayload,
+    );
+    if (postResult != null) return postResult;
+    return fetchMultiAgentInsightsMap(
+      latitude: latitude,
+      longitude: longitude,
+    );
+  }
+
   /// Fetches the latest soil record from FastAPI (`GET /api/soil/latest`) when
   /// reachable, falling back seamlessly to offline resilience data.
   Future<Map<String, dynamic>?> fetchLatestReadingFromCloud({

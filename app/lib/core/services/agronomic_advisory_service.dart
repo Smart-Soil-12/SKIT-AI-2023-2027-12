@@ -560,5 +560,33 @@ class AgronomicAdvisoryService {
     );
   }
 
+  /// Packages live soil telemetry & weather forecast into a normalized
+  /// context payload for backend multi-agent AI reasoning (`POST /api/ai/agents`).
+  Map<String, dynamic> buildAgentContextPayload({
+    required SoilReading reading,
+    required WeatherForecastModel weather,
+    CropRecommendationItem? topCrop,
+    String locale = 'en',
+  }) {
+    return {
+      'locale': locale == 'hi' ? 'hi' : 'en',
+      'top_crop': topCrop?.cropName ?? 'Wheat',
+      'soil': {
+        'N': _round1(reading.nitrogen ?? 80.0),
+        'P': _round1(reading.phosphorus ?? 40.0),
+        'K': _round1(reading.potassium ?? 150.0),
+        'pH': double.parse((reading.ph ?? 6.8).toStringAsFixed(2)),
+        'moisture': _round1(reading.moisture ?? 55.0),
+        'health_score': reading.healthScore,
+      },
+      'weather': {
+        'temperature': _round1(weather.temperature),
+        'humidity': _round1(weather.humidity),
+        'rainfall': double.parse(weather.rainfall.toStringAsFixed(2)),
+        'risk_level': weather.riskLevel.name,
+      },
+    };
+  }
+
   static double _round1(double v) => double.parse(v.toStringAsFixed(1));
 }
