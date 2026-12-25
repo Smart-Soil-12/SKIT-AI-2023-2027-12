@@ -194,6 +194,25 @@ Weather response fields:
 Rainfall is displayed separately and is not used
 as an input to the current crop recommendation model.
 
+### Weather Data Validation
+
+The weather service validates the following:
+
+- Finite temperature and humidity measurements.
+- Relative humidity between 0 and 100 percent.
+- Non-negative and finite precipitation values.
+- Availability of all 16 forecast days.
+- Consecutive forecast dates.
+- Complete forecast data before reporting cumulative rainfall.
+
+Missing precipitation values are not replaced with zero.
+
+If the forecast is incomplete or invalid, the weather display
+endpoint returns HTTP 502 rather than misleading weather data.
+
+Weather information is retrieved when requested and is not
+persisted in Firebase.
+
 ## 9. Crop Recommendation
 
 The current model accepts six input features.
@@ -234,6 +253,23 @@ This accuracy does not establish field performance.
 Inputs outside the model's supported ranges are
 rejected instead of forcing predictions.
 
+### Independence from Rainfall
+
+Crop prediction requires temperature and humidity from the
+weather service, but does not require rainfall.
+
+If valid temperature and humidity are available, crop prediction
+can proceed even when the rainfall forecast is missing,
+incomplete or invalid.
+
+Missing or invalid temperature and humidity prevent prediction.
+
+The existing six-feature crop recommendation model remains
+unchanged. No artificial weather values are substituted.
+
+Valid soil inputs and supported model feature ranges are still
+required for successful crop prediction.
+
 ## 10. Dashboard Integration
 
 The dashboard endpoint combines:
@@ -258,6 +294,28 @@ Recommended dashboard states:
 - Crop recommendations unavailable
 - Authentication expired
 - Network failure
+
+### Partial Dashboard Availability
+
+Dashboard components must be handled independently.
+
+| Condition | Soil | Weather | Crops |
+|---|---|---|---|
+| Complete valid data | Available | Available | Available |
+| Invalid rainfall forecast | Available | Null | Available |
+| Weather service unavailable | Available | Null | Null |
+| No soil readings | Null | Available | Null |
+| Crop model unavailable | Available | Available | Null |
+
+These examples assume that other required inputs are valid.
+
+The dashboard makes a single weather service request.
+
+Flutter must continue displaying valid soil readings and crop
+recommendations even when the weather object is null.
+
+Unavailable values must not be replaced with simulated readings
+that are presented as live measurements.
 
 ## 11. Device Pairing
 
@@ -349,7 +407,8 @@ Verification date: 10 December 2026.
 
 Automated regression tests:
 
-- 151 passed.
+- Sprint 6 regression baseline: 151 passed.
+- Current Sprint 7 regression result: 195 passed.
 - 0 failed.
 - 1 non-blocking dependency deprecation warning.
 
@@ -377,19 +436,76 @@ Live integration verification:
 
 All three temporary soil readings created during
 the live soil integration test were removed.
+### Sprint 7 Backend Regression Verification
+
+Verification date: 25 December 2026.
+
+- Previous regression baseline: 151 passing tests.
+- New weather service tests: 29.
+- New weather and prediction integration tests: 15.
+- Total automated tests: 195 passed.
+- Failed tests: 0.
+- Existing deprecation warnings: 1.
+
+Live integration verification completed successfully for:
+
+- Firebase authentication.
+- Farmer profile retrieval.
+- Latest and historical soil readings.
+- Cross-account soil data isolation.
+- Open-Meteo weather retrieval.
+- Crop prediction.
+- Dashboard integration.
+- Authentication enforcement.
+- Temporary test data cleanup.
+
+Flutter runtime integration remains pending.
 
 ## 15. Known Limitations
 
 - Physical ESP32 sensor ingestion is not yet verified.
 - Device-specific ingestion authentication is pending.
 - Concurrent device pairing has not been live tested.
-- Flutter integration is scheduled for Sprint 7.
+- Flutter live integration is in progress during Sprint 7.
+- Full end-to-end Flutter runtime testing is pending.
 - Soil history does not currently support pagination.
 - Production deployment is pending.
 - API rate limiting is not implemented.
 - Sensor calibration and NPK units require verification.
 - Crop recommendations require agricultural validation.
 - Seasonal weather forecasting is not implemented.
+
+### Flutter Source Review
+
+Review date: 25 December 2026.
+
+The reviewed Flutter source contains API client methods for
+the 12 Sprint 6 backend endpoints.
+
+The following integration issues were identified:
+
+- Live network communication is disabled by default.
+- The authentication service uses mock users and tokens.
+- Genuine Firebase ID tokens must be passed to protected APIs.
+- Farmer and device identifiers are hardcoded in several screens.
+- Simulated soil readings may be returned when API requests fail.
+- Default wind speed and apparent temperature values are not
+  supplied by the current backend weather endpoint.
+- The Flutter web HTTP transport currently returns null.
+
+Required Flutter integration changes:
+
+1. Enable live networking for integration builds.
+2. Configure the backend base URL for the testing environment.
+3. Implement genuine Firebase authentication.
+4. Retrieve and use the authenticated farmer profile.
+5. Retrieve paired devices using authenticated endpoints.
+6. Distinguish simulated, unavailable, cached and live data.
+7. Handle independently nullable dashboard response objects.
+8. Display only verified weather measurements as live data.
+
+The backend must retain authentication enforcement and
+farmer-specific data isolation throughout integration.
 
 ## 16. Supporting Files
 
@@ -407,6 +523,8 @@ the live soil integration test were removed.
 - scripts/test_live_auth.py
 - scripts/test_live_device.py
 - scripts/test_live_soil.py
+- tests/test_weather_service.py
+- tests/test_weather_prediction_independence.py
 
 ## 17. Conclusion
 

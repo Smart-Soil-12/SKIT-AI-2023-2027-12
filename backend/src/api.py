@@ -69,6 +69,16 @@ class CropPredictionRequest(BaseModel):
         le=FEATURE_RANGES["ph"][1],
     )
 
+class PredictionWeather(BaseModel):
+    """Weather features required by the crop prediction model."""
+
+    model_config = ConfigDict(
+        allow_inf_nan=False,
+        strict=True,
+    )
+
+    temperature: float
+    humidity: float = Field(ge=0, le=100)
 
 
 @app.get("/health")
@@ -285,8 +295,12 @@ def predict_latest_crops(
     soil = readings[0]
 
     try:
-        weather = WeatherResponse.model_validate(
-            get_weather(latitude, longitude)
+        weather = PredictionWeather.model_validate(
+            get_weather(
+                latitude,
+                longitude,
+                allow_partial=True,
+            )
         )
 
     except (
@@ -363,31 +377,42 @@ def get_dashboard(
     soil = readings[0] if readings else None
 
     weather = None
+    prediction_weather = None
 
     try:
+        raw_weather = get_weather(
+            latitude,
+            longitude,
+            allow_partial=True,
+        )
+
+        prediction_weather = PredictionWeather.model_validate(
+            raw_weather
+        )
+
         weather = WeatherResponse.model_validate(
-            get_weather(latitude, longitude)
+            raw_weather
         ).model_dump()
 
     except (
         RequestException,
         KeyError,
         ValueError,
-        TypeError
+        TypeError,
     ):
         weather = None
 
     crops = None
 
-    if soil is not None and weather is not None:
+    if soil is not None and prediction_weather is not None:
         try:
             features = {
                 "N": soil["N"],
                 "P": soil["P"],
                 "K": soil["K"],
-                "temperature": weather["temperature"],
-                "humidity": weather["humidity"],
-                "ph": soil["pH"]
+                "temperature": prediction_weather.temperature,
+                "humidity": prediction_weather.humidity,
+                "ph": soil["pH"],
             }
 
             crops = CropPredictionResponse(
@@ -398,7 +423,7 @@ def get_dashboard(
             FileNotFoundError,
             ValueError,
             KeyError,
-            TypeError
+            TypeError,
         ):
             crops = None
 
