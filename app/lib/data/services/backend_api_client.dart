@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import '../models/backend_models.dart';
 import '../models/cloud_soil_record_model.dart';
 import '../models/weather_forecast_model.dart';
@@ -27,12 +28,26 @@ typedef ApiStatusHttpExecutor = Future<HttpTransportResult?> Function({
 /// Matches all 12 endpoints documented in `backend/docs/API_INTEGRATION.md`,
 /// `backend/src/api.py`, and `backend/src/response_models.py`.
 class BackendApiClient {
-  final String baseUrl;
-  final bool enableLiveNetwork;
+  static const String _envBackendUrl = String.fromEnvironment('BACKEND_URL');
+
+  String _baseUrl;
+  bool _enableLiveNetwork;
   final ApiHttpExecutor? _httpExecutor;
   final ApiStatusHttpExecutor? _statusHttpExecutor;
   String? _authToken;
   BackendApiException? _lastError;
+  bool _lastNetworkFailed = false;
+
+  /// Resolves the appropriate FastAPI base URL for the host runtime platform.
+  static String resolveDefaultBaseUrl() {
+    if (_envBackendUrl.trim().isNotEmpty) {
+      return _envBackendUrl.trim();
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
+    return 'http://127.0.0.1:8000';
+  }
 
   /// Exact 6-feature ML bounds from `backend/src/ml/predict_crop.py` (`FEATURE_RANGES`).
   static const Map<String, List<double>> mlFeatureRanges = {
@@ -45,19 +60,71 @@ class BackendApiClient {
   };
 
   BackendApiClient({
-    this.baseUrl = 'http://10.0.2.2:8000',
-    this.enableLiveNetwork = false,
+    String? baseUrl,
+    bool enableLiveNetwork = false,
     ApiHttpExecutor? httpExecutor,
     ApiStatusHttpExecutor? statusHttpExecutor,
-  })  : _httpExecutor = httpExecutor,
+  })  : _baseUrl = (baseUrl ?? 'http://10.0.2.2:8000').trim(),
+        _enableLiveNetwork = enableLiveNetwork,
+        _httpExecutor = httpExecutor,
         _statusHttpExecutor = statusHttpExecutor;
+
+  String get baseUrl => _baseUrl;
+  bool get enableLiveNetwork => _enableLiveNetwork;
+  bool get lastNetworkFailed => _lastNetworkFailed;
+
+  /// Updates the active backend base URL and live-network flag at runtime.
+  void configureConnection({
+    String? baseUrl,
+    bool? enableLiveNetwork,
+  }) {
+    if (baseUrl != null && baseUrl.trim().isNotEmpty) {
+      _baseUrl = baseUrl.trim();
+    }
+    if (enableLiveNetwork != null) {
+      _enableLiveNetwork = enableLiveNetwork;
+    }
+    _lastError = null;
+    _lastNetworkFailed = false;
+  }
 
   void setAuthToken(String? token) {
     _authToken = token;
   }
 
+  void clearLastError() {
+    _lastError = null;
+    _lastNetworkFailed = false;
+  }
+
   String? get authToken => _authToken;
   BackendApiException? get lastError => _lastError;
+
+  /// Returns a farmer-friendly message for the last HTTP or transport failure.
+  String? get readableErrorMessage {
+    if (_lastError != null) {
+      switch (_lastError!.statusCode) {
+        case 401:
+          return 'Session expired or invalid token (401). Please sign in again.';
+        case 403:
+          return 'Access denied (403): ${_lastError!.message}';
+        case 404:
+          return 'No soil readings available yet (404).';
+        case 422:
+          return 'Validation error (422): ${_lastError!.message}';
+        case 502:
+          return 'Weather service unavailable (502). Please retry later.';
+        case 503:
+          return 'Crop prediction service unavailable (503). Please retry later.';
+        default:
+          return _lastError!.message;
+      }
+    }
+    if (_lastNetworkFailed) {
+      return 'Unable to reach SmartSoil backend at $_baseUrl.';
+    }
+    return null;
+  }
 
   Map<String, String> get headers => {
         'Content-Type': 'application/json',
@@ -71,12 +138,14 @@ class BackendApiClient {
     Map<String, String>? queryParams,
     Map<String, dynamic>? body,
   }) async {
-    if (!enableLiveNetwork &&
+    if (!_enableLiveNetwork &&
         _httpExecutor == null &&
         _statusHttpExecutor == null) {
+      _lastError = null;
+      _lastNetworkFailed = false;
       return null;
     }
-    final parsed = Uri.parse(baseUrl);
+    final parsed = Uri.parse(_baseUrl);
     final uri = Uri(
       scheme: parsed.scheme,
       host: parsed.host,
@@ -94,12 +163,14 @@ class BackendApiClient {
         headers: headers,
         body: encodedBody,
       );
+      _lastNetworkFailed = result == null;
       return _unwrapTransportResult(result);
     }
 
     final httpExec = _httpExecutor;
     if (httpExec != null) {
       _lastError = null;
+      _lastNetworkFailed = false;
       return httpExec(
         method: method,
         uri: uri,
@@ -114,6 +185,7 @@ class BackendApiClient {
       headers: headers,
       body: encodedBody,
     );
+    _lastNetworkFailed = result == null;
     return _unwrapTransportResult(result);
   }
 
@@ -438,6 +510,9 @@ class BackendApiClient {
     if (liveMap != null && liveMap['pH'] != null) {
       return liveMap;
     }
+    if (_lastError != null || _lastNetworkFailed) {
+      return null;
+    }
     await Future.delayed(const Duration(milliseconds: 150));
     return {
       'id': 'doc_${DateTime.now().millisecondsSinceEpoch}',
@@ -451,7 +526,7 @@ class BackendApiClient {
       'K': 175.0,
       'temperature': 25.2,
       'humidity': 64.0,
-      'is_simulated': false,
+      'is_simulated': true,
     };
   }
 
@@ -484,7 +559,10 @@ class BackendApiClient {
           .whereType<Map<String, dynamic>>()
           .take(limit)
           .toList();
-      if (list.isNotEmpty) return list;
+      return list;
+    }
+    if (_lastError != null || _lastNetworkFailed) {
+      return const [];
     }
     await Future.delayed(const Duration(milliseconds: 150));
     final now = DateTime.now().toUtc();

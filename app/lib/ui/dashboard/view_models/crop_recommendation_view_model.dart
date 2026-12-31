@@ -56,6 +56,33 @@ class CropRecommendationViewModel extends ChangeNotifier {
     }
   }
 
+  /// Applies live recommendations fetched from `GET /api/dashboard`, clearing stale
+  /// cards cleanly if live recommendations are temporarily unavailable (`crops == null`).
+  void applyDashboardCrops(
+    CropRecommendationResult? liveCrops, {
+    required bool isLiveMode,
+    String? unavailableReason,
+  }) {
+    if (liveCrops != null) {
+      _errorMessage = null;
+      _result = CropRecommendationResult(
+        farmerId: liveCrops.farmerId,
+        generatedAt: liveCrops.generatedAt,
+        soilParametersUsed: repository.telemetryRepository
+            .computeAggregatedSoilProfile(liveCrops.farmerId),
+        recommendations: liveCrops.recommendations
+            .take(3)
+            .map(repository.enrichWithKnowledgeBase)
+            .toList(),
+      );
+    } else if (isLiveMode) {
+      _result = null;
+      _errorMessage = unavailableReason ??
+          'Crop recommendations unavailable until soil telemetry and weather sync.';
+    }
+    notifyListeners();
+  }
+
   /// Queries Chetan's `GET /api/crops/predict/latest` (combined live Firebase
   /// soil telemetry + live weather) and enriches results via the 22-crop catalog.
   Future<void> refreshFromLatestCloud(String farmerId) async {
@@ -79,6 +106,14 @@ class CropRecommendationViewModel extends ChangeNotifier {
               .toList(),
         );
         return;
+      }
+      final apiErr = repository.apiClient.lastError;
+      if (apiErr != null || repository.apiClient.lastNetworkFailed) {
+        _errorMessage = repository.apiClient.readableErrorMessage;
+        if (repository.apiClient.enableLiveNetwork) {
+          _result = null;
+          return;
+        }
       }
       _result = await repository.getRecommendationsForFarmer(farmerId, topK: 3);
     } catch (e) {

@@ -19,6 +19,22 @@ class WeatherViewModel extends ChangeNotifier {
   bool get isBackendOnline => _isBackendOnline;
   String? get errorMessage => _errorMessage;
 
+  void applyDashboardWeather(
+    WeatherForecastModel? liveWeather, {
+    required bool isLiveMode,
+    String? errorMessage,
+  }) {
+    if (liveWeather != null) {
+      _forecast = liveWeather;
+      _isBackendOnline = liveWeather.isFromLiveApi;
+      _errorMessage = null;
+    } else if (isLiveMode) {
+      _isBackendOnline = false;
+      _errorMessage = errorMessage ?? 'Weather forecast unavailable.';
+    }
+    notifyListeners();
+  }
+
   /// Fetches live weather telemetry from FastAPI `/api/weather/current`
   /// and verifies backend health via `/health`.
   Future<void> loadWeather({
@@ -39,6 +55,11 @@ class WeatherViewModel extends ChangeNotifier {
       ]);
       _isBackendOnline = results[0] as bool;
       _forecast = results[1] as WeatherForecastModel;
+      if (apiClient.enableLiveNetwork &&
+          (apiClient.lastError != null || apiClient.lastNetworkFailed)) {
+        _isBackendOnline = false;
+        _errorMessage = apiClient.readableErrorMessage;
+      }
     } catch (e) {
       _errorMessage = 'Weather sync unavailable: $e';
     } finally {

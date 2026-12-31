@@ -8,11 +8,14 @@ import '../../../core/services/hardware_bridge_service.dart';
 /// Links directly to Chetan Singh's SoilTelemetryRepository and Aryan's HardwareBridgeService.
 class DashboardViewModel extends ChangeNotifier {
   SoilReading _reading;
-  final String _farmerName = 'Chaitanya Sharma';
-  final String _deviceId = 'ESP32_AI12_NODE_01';
+  String _farmerId = 'farmer_chaitanya_01';
+  String _farmerName = 'Chaitanya Sharma';
+  String _deviceId = 'ESP32_AI12_NODE_01';
   DateTime _lastUpdated = DateTime.now();
-  final bool _isSimulated = true;
+  bool _isSimulated = true;
   bool _isLoading = false;
+  bool _hasNoReadingsYet = false;
+  String? _errorMessage;
   String _currentScenario = 'Optimal Agronomic Soil';
 
   SoilTelemetryRepository? _telemetryRepo;
@@ -43,12 +46,47 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   SoilReading get reading => _reading;
+  String get farmerId => _farmerId;
   String get farmerName => _farmerName;
   String get deviceId => _deviceId;
   DateTime get lastUpdated => _lastUpdated;
   bool get isSimulated => _isSimulated;
   bool get isLoading => _isLoading;
+  bool get hasNoReadingsYet => _hasNoReadingsYet;
+  String? get errorMessage => _errorMessage;
   String get currentScenario => _currentScenario;
+
+  void updateIdentity({
+    String? farmerId,
+    String? farmerName,
+    String? deviceId,
+    bool? isSimulated,
+  }) {
+    if (farmerId != null && farmerId.isNotEmpty) _farmerId = farmerId;
+    if (farmerName != null && farmerName.isNotEmpty) _farmerName = farmerName;
+    if (deviceId != null && deviceId.isNotEmpty) _deviceId = deviceId;
+    if (isSimulated != null) _isSimulated = isSimulated;
+    notifyListeners();
+  }
+
+  /// Updates dashboard metrics from live backend data without masking unavailable sensors.
+  void applyCloudSoilRecord(
+    dynamic record, {
+    String? errorMessage,
+    bool noReadingsYet = false,
+  }) {
+    _hasNoReadingsYet = noReadingsYet;
+    _errorMessage = errorMessage;
+    if (record != null) {
+      _reading = record.reading as SoilReading;
+      _deviceId = (record.deviceId as String).isNotEmpty ? record.deviceId as String : _deviceId;
+      _isSimulated = record.isSimulated as bool;
+      _lastUpdated = record.timestamp as DateTime;
+    } else if (noReadingsYet || errorMessage != null) {
+      _isSimulated = true;
+    }
+    notifyListeners();
+  }
 
   int get healthScore => _reading.healthScore;
 
@@ -82,17 +120,31 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   /// Refreshes telemetry data directly from Chetan's Firestore collection.
-  Future<void> refreshData() async {
+  Future<void> refreshData({String? farmerId}) async {
+    final targetFarmer = farmerId ?? _farmerId;
     _isLoading = true;
+    _errorMessage = null;
+    _hasNoReadingsYet = false;
     notifyListeners();
 
     if (_telemetryRepo != null) {
       final latest = await _telemetryRepo!.getLatestReading(
-        farmerId: 'farmer_chaitanya_01',
+        farmerId: targetFarmer,
         deviceId: _deviceId,
       );
+      final apiErr = _telemetryRepo!.apiClient.lastError;
       if (latest != null) {
         _reading = latest.reading;
+        _isSimulated = latest.isSimulated;
+        if (latest.deviceId.isNotEmpty) _deviceId = latest.deviceId;
+        _lastUpdated = latest.timestamp;
+      } else if (apiErr != null) {
+        _isSimulated = true;
+        _hasNoReadingsYet = apiErr.isNotFound;
+        _errorMessage = _telemetryRepo!.apiClient.readableErrorMessage;
+      } else if (_telemetryRepo!.apiClient.lastNetworkFailed) {
+        _isSimulated = true;
+        _errorMessage = _telemetryRepo!.apiClient.readableErrorMessage;
       }
     } else {
       await Future.delayed(const Duration(milliseconds: 400));
@@ -144,6 +196,7 @@ class DashboardViewModel extends ChangeNotifier {
         break;
     }
     _lastUpdated = DateTime.now();
+    _isSimulated = true;
     notifyListeners();
   }
 }

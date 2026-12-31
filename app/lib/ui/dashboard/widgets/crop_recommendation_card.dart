@@ -87,6 +87,11 @@ class CropRecommendationCard extends StatelessWidget {
               }),
             const Divider(height: 24),
             _buildTelemetrySummaryFootnote(context),
+            const SizedBox(height: 6),
+            Text(
+              'Note: Confidence reflects model probability, not guaranteed crop suitability.',
+              style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600),
+            ),
             if (onOpenFullAdvisory != null) ...[
               const SizedBox(height: 12),
               SizedBox(

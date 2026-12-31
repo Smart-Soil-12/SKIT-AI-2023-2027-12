@@ -5,6 +5,8 @@ class FarmerUser {
   final String? displayName;
   final String? phoneNumber;
   final String? idToken;
+  final String? refreshToken;
+  final DateTime? tokenExpiresAt;
   final DateTime createdAt;
   final DateTime? lastLoginAt;
 
@@ -14,9 +16,14 @@ class FarmerUser {
     this.displayName,
     this.phoneNumber,
     this.idToken,
+    this.refreshToken,
+    this.tokenExpiresAt,
     required this.createdAt,
     this.lastLoginAt,
   });
+
+  bool get isTokenExpired =>
+      tokenExpiresAt != null && DateTime.now().isAfter(tokenExpiresAt!);
 
   /// Validates standard email address format.
   static bool isValidEmail(String? email) {
@@ -39,6 +46,10 @@ class FarmerUser {
       displayName: json['display_name']?.toString() ?? json['displayName']?.toString(),
       phoneNumber: json['phone_number']?.toString() ?? json['phoneNumber']?.toString(),
       idToken: json['id_token']?.toString() ?? json['token']?.toString(),
+      refreshToken: json['refresh_token']?.toString() ?? json['refreshToken']?.toString(),
+      tokenExpiresAt: json['token_expires_at'] != null
+          ? DateTime.tryParse(json['token_expires_at'].toString())
+          : null,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -56,6 +67,8 @@ class FarmerUser {
       if (displayName != null) 'display_name': displayName,
       if (phoneNumber != null) 'phone_number': phoneNumber,
       if (idToken != null) 'id_token': idToken,
+      if (refreshToken != null) 'refresh_token': refreshToken,
+      if (tokenExpiresAt != null) 'token_expires_at': tokenExpiresAt!.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
       if (lastLoginAt != null) 'last_login_at': lastLoginAt!.toIso8601String(),
     };
@@ -68,6 +81,8 @@ class FarmerUser {
     String? displayName,
     String? phoneNumber,
     String? idToken,
+    String? refreshToken,
+    DateTime? tokenExpiresAt,
     DateTime? createdAt,
     DateTime? lastLoginAt,
   }) {
@@ -77,6 +92,8 @@ class FarmerUser {
       displayName: displayName ?? this.displayName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       idToken: idToken ?? this.idToken,
+      refreshToken: refreshToken ?? this.refreshToken,
+      tokenExpiresAt: tokenExpiresAt ?? this.tokenExpiresAt,
       createdAt: createdAt ?? this.createdAt,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
     );

@@ -154,11 +154,20 @@ class SoilHealthGaugeCard extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    const Icon(Icons.sync_rounded, size: 14, color: Color(0xFF64748B)),
+                    Icon(
+                      viewModel.isSimulated ? Icons.sensors_off_rounded : Icons.sync_rounded,
+                      size: 14,
+                      color: viewModel.isSimulated ? AppTheme.statusWarning : AppTheme.statusOptimal,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      'Live Sync',
-                      style: theme.textTheme.bodySmall?.copyWith(color: const Color(0xFF64748B)),
+                      viewModel.isSimulated ? 'Simulated / Offline' : 'Live Sensor Sync',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: viewModel.isSimulated
+                            ? AppTheme.statusWarning
+                            : AppTheme.statusOptimal,
+                      ),
                     ),
                   ],
                 ),

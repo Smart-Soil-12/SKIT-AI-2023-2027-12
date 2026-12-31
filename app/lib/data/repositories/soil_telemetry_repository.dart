@@ -56,10 +56,63 @@ class SoilTelemetryRepository {
         _telemetryStreamController.add(record);
         return record;
       }
+      if (apiClient.lastError != null || apiClient.lastNetworkFailed) {
+        return null;
+      }
     } catch (_) {
-      // Return cached record if network query fails
+      if (apiClient.enableLiveNetwork) return null;
     }
     return _lastKnownRecord;
+  }
+
+  /// Applies a live soil reading fetched from `GET /api/dashboard` (`soil` object)
+  /// without leaking demo readings when `soil` is null in live mode.
+  void applyDashboardSoil(CloudSoilRecordModel? soil, {required bool isLiveMode}) {
+    if (soil != null) {
+      _lastKnownRecord = soil;
+      _cachedHistory.removeWhere((c) => c.id == soil.id);
+      _cachedHistory.insert(0, soil);
+      _telemetryStreamController.add(soil);
+    } else if (isLiveMode) {
+      _lastKnownRecord = null;
+      _cachedHistory.clear();
+    }
+  }
+
+  /// Replaces cached history with live records retrieved for the authenticated farmer.
+  void replaceHistoryForFarmer(String farmerId, List<CloudSoilRecordModel> records) {
+    _cachedHistory.removeWhere((r) => r.farmerId == farmerId);
+    _cachedHistory.addAll(records);
+    if (records.isNotEmpty) {
+      _lastKnownRecord = records.first;
+      _telemetryStreamController.add(records.first);
+    }
+  }
+
+  /// Clears live farmer readings upon logout or account switch to preserve multi-tenant isolation.
+  void resetSession({bool seedDemoRecord = false}) {
+    _cachedHistory.clear();
+    _lastKnownRecord = null;
+    if (seedDemoRecord) {
+      final initial = CloudSoilRecordModel(
+        id: 'init_record_001',
+        farmerId: 'farmer_chaitanya_01',
+        deviceId: 'ESP32_AI12_NODE_01',
+        timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
+        isSimulated: true,
+        reading: const SoilReadingModel(
+          ph: 6.8,
+          moisture: 58.0,
+          nitrogen: 85.0,
+          phosphorus: 38.0,
+          potassium: 180.0,
+          temperature: 25.5,
+          humidity: 64.0,
+        ),
+      );
+      _lastKnownRecord = initial;
+      _cachedHistory.add(initial);
+    }
   }
 
   /// Pushes a new reading into the pipeline and updates local stream.
