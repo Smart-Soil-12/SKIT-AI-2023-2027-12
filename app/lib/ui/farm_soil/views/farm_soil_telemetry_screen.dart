@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
+import '../../core/backend_status_banner.dart';
 import '../../../core/state/smart_soil_scope.dart';
 import '../../dashboard/widgets/soil_health_gauge_card.dart';
 import '../../dashboard/widgets/sensor_metric_card.dart';
@@ -12,9 +13,9 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
 
   Future<void> _syncTelemetryAndCrops(SmartSoilScope scope) async {
     await Future.wait([
-      scope.dashboard.refreshData(),
-      scope.telemetryRepo.fetchHistoricalTimeSeries('farmer_chaitanya_01'),
-      scope.cropVm.refreshFromLatestCloud('farmer_chaitanya_01'),
+      scope.dashboard.refreshData(farmerId: scope.activeFarmerId),
+      scope.telemetryRepo.fetchHistoricalTimeSeries(scope.activeFarmerId),
+      scope.cropVm.refreshFromLatestCloud(scope.activeFarmerId),
     ]);
   }
 
@@ -22,7 +23,7 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
     BuildContext context,
     SmartSoilScope scope,
   ) async {
-    final deviceController = TextEditingController(text: 'ESP32_SAMPLE_001');
+    final deviceController = TextEditingController();
     final codeController = TextEditingController();
     final isHindi = scope.language.currentLocale == 'hi';
 
@@ -47,7 +48,7 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                     controller: deviceController,
                     decoration: const InputDecoration(
                       labelText: 'Device ID',
-                      hintText: 'ESP32_SAMPLE_001',
+                      hintText: 'e.g. ESP32_SAMPLE_001',
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -83,24 +84,35 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                   onPressed: isSubmitting
                       ? null
                       : () async {
+                          final devId = deviceController.text.trim();
+                          final code = codeController.text.trim();
+                          if (devId.isEmpty || code.isEmpty) {
+                            setDialogState(() {
+                              isError = true;
+                              statusMessage =
+                                  'Enter both Device ID and Pairing Code.';
+                            });
+                            return;
+                          }
+
                           setDialogState(() {
                             isSubmitting = true;
                             statusMessage = null;
                           });
-                          final paired = await scope.backendClient.pairDevice(
-                            deviceId: deviceController.text,
-                            pairingCode: codeController.text,
+                          final ok = await scope.onPairDevice(
+                            deviceId: devId,
+                            pairingCode: code,
                           );
                           setDialogState(() {
                             isSubmitting = false;
-                            if (paired != null && paired.isPaired) {
+                            if (ok) {
                               isError = false;
-                              statusMessage =
-                                  'Paired ${paired.deviceId} (${paired.status})';
+                              statusMessage = 'Paired $devId (paired)';
                             } else {
                               isError = true;
                               statusMessage =
-                                  scope.backendClient.lastError?.message ??
+                                  scope.backendClient.readableErrorMessage ??
+                                      scope.backendClient.lastError?.message ??
                                       'Pairing queued in offline simulation mode.';
                             }
                           });
@@ -133,6 +145,7 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          BackendStatusBanner(onRetry: () => _syncTelemetryAndCrops(scope)),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
@@ -145,8 +158,10 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                 Container(
                   width: 10,
                   height: 10,
-                  decoration: const BoxDecoration(
-                    color: SmartSoilTheme.emeraldGreen,
+                  decoration: BoxDecoration(
+                    color: vm.isSimulated
+                        ? SmartSoilTheme.warningOrange
+                        : SmartSoilTheme.emeraldGreen,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -164,7 +179,7 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'ESP32_AI12_NODE_01 • ${lang.tr('status_online')}',
+                        '${vm.deviceId} • ${vm.isSimulated ? lang.tr('simulated_badge') : lang.tr('status_online')}',
                         style: const TextStyle(
                           fontSize: 11,
                           color: SmartSoilTheme.textMuted,
@@ -206,10 +221,48 @@ class FarmSoilTelemetryScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
+          if (scope.pairedDevices.isNotEmpty) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${lang.tr('paired_devices')} (${scope.pairedDevices.length})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: scope.pairedDevices.map((dev) {
+                        final isSelected = dev.deviceId == vm.deviceId;
+                        return ActionChip(
+                          avatar: Icon(
+                            isSelected ? Icons.verified_rounded : Icons.memory_rounded,
+                            size: 16,
+                            color: SmartSoilTheme.forestGreen,
+                          ),
+                          label: Text('${dev.deviceId} (${dev.status})'),
+                          onPressed: () =>
+                              scope.onVerifyDeviceOwnership(dev.deviceId),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           SoilHealthGaugeCard(viewModel: vm),
           const SizedBox(height: 14),
           SoilTelemetryTrendCard(
-            historicalData: scope.telemetryRepo.buildTrendSeries('farmer_chaitanya_01'),
+            historicalData: scope.telemetryRepo.buildTrendSeries(scope.activeFarmerId),
           ),
           const SizedBox(height: 14),
           IrrigationAdvisoryCard(

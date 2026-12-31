@@ -140,7 +140,7 @@ class _RecommendationAdvisoryScreenState
                 recommendations: displayList,
               ),
               onRefresh: () => scope.cropVm.loadRecommendations(
-                'farmer_chaitanya_01',
+                scope.activeFarmerId,
                 temperature: scope.weather.forecast.temperature,
                 humidity: scope.weather.forecast.humidity,
               ),

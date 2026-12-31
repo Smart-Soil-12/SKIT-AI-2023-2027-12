@@ -125,6 +125,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pair ESP32 Sensor Node'), findsOneWidget);
 
+      await tester.enterText(find.byType(TextField).first, 'ESP32_SAMPLE_001');
       await tester.enterText(find.byType(TextField).last, 'PAIR-1234');
       await tester.tap(find.text('Pair Node'));
       await tester.pumpAndSettle();

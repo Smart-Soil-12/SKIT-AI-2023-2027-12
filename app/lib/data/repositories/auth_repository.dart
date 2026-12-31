@@ -33,6 +33,9 @@ class AuthRepository {
   /// Currently logged-in farmer profile, or null.
   FarmerUser? get currentFarmer => _authService.currentUser;
 
+  /// Underlying auth service implementation.
+  AuthService get authService => _authService;
+
   /// Stream of authentication states (useful for StreamBuilder or Bloc/Provider).
   Stream<AuthState> get authStateStream => _stateController.stream;
 
@@ -94,6 +97,25 @@ class AuthRepository {
       return false;
     }
     return true;
+  }
+
+  /// Refreshes the current Firebase/session ID token if supported.
+  Future<FarmerUser?> refreshSession() async {
+    try {
+      final refreshed = await _authService.refreshIdToken();
+      if (refreshed != null) {
+        _updateState(AuthState.authenticated(refreshed));
+      } else {
+        await logout();
+      }
+      return refreshed;
+    } on AuthException catch (e) {
+      _updateState(AuthState.error(e.message));
+      return null;
+    } catch (_) {
+      await logout();
+      return null;
+    }
   }
 
   /// Terminates the current farmer session.

@@ -28,6 +28,9 @@ abstract class AuthService {
   /// Verifies the validity of a farmer's session ID token (aligns with verify_user_token).
   Future<bool> verifyToken(String idToken);
 
+  /// Refreshes the active session's ID token when expired or nearing expiry.
+  Future<FarmerUser?> refreshIdToken();
+
   /// Signs out the active farmer and terminates the session.
   Future<void> signOut();
 
@@ -138,6 +141,18 @@ class MockAuthService implements AuthService {
   Future<bool> verifyToken(String idToken) async {
     if (idToken.trim().isEmpty) return false;
     return idToken.startsWith('mock_jwt_token_');
+  }
+
+  @override
+  Future<FarmerUser?> refreshIdToken() async {
+    if (_currentUser == null) return null;
+    final refreshed = _currentUser!.copyWith(
+      idToken: 'mock_jwt_token_${_currentUser!.uid}',
+      tokenExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+    );
+    _currentUser = refreshed;
+    _authController.add(_currentUser);
+    return refreshed;
   }
 
   @override

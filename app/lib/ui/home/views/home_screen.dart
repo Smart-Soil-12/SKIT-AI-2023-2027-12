@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/state/smart_soil_scope.dart';
+import '../../core/app_theme.dart';
+import '../../core/backend_status_banner.dart';
 import '../../dashboard/widgets/crop_recommendation_card.dart';
 import '../../recommendations/views/recommendation_advisory_screen.dart';
 import '../widgets/weather_risk_card.dart';
@@ -17,15 +19,7 @@ class HomeScreen extends StatelessWidget {
   });
 
   Future<void> _refreshHomeFeed(SmartSoilScope scope) async {
-    await scope.weather.loadWeather();
-    await Future.wait([
-      scope.dashboard.refreshData(),
-      scope.cropVm.loadRecommendations(
-        'farmer_chaitanya_01',
-        temperature: scope.weather.forecast.temperature,
-        humidity: scope.weather.forecast.humidity,
-      ),
-    ]);
+    await scope.onRefreshSession();
   }
 
   @override
@@ -38,13 +32,14 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
+          BackendStatusBanner(onRetry: () => _refreshHomeFeed(scope)),
           const WeatherRiskCard(),
           const SizedBox(height: 16),
           if (cropVm.result != null) ...[
             CropRecommendationCard(
               recommendationResult: cropVm.result!,
               onRefresh: () => cropVm.loadRecommendations(
-                'farmer_chaitanya_01',
+                scope.activeFarmerId,
                 temperature: scope.weather.forecast.temperature,
                 humidity: scope.weather.forecast.humidity,
               ),
@@ -55,6 +50,25 @@ class HomeScreen extends StatelessWidget {
                   ),
                 );
               },
+            ),
+            const SizedBox(height: 16),
+          ] else if (cropVm.errorMessage != null) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.spa_outlined, color: SmartSoilTheme.warningOrange),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        cropVm.errorMessage!,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
           ],

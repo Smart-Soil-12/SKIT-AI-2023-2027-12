@@ -23,9 +23,121 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
     });
   }
 
+  void _showAccountSheet(BuildContext context, SmartSoilScope scope) {
+    final lang = scope.language;
+    final user = scope.authRepo.currentFarmer;
+    final profile = scope.farmerProfile;
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: SmartSoilTheme.forestGreen,
+                    child: Text(
+                      scope.activeFarmerName.isNotEmpty
+                          ? scope.activeFarmerName[0].toUpperCase()
+                          : 'F',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          scope.activeFarmerName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          profile?.email ?? user?.email ?? 'Offline Demo Session',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: SmartSoilTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Chip(
+                    label: Text(
+                      scope.isLiveBackendMode
+                          ? lang.tr('live_mode_badge')
+                          : lang.tr('simulated_badge'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '${lang.tr('farmer_id_label')}: ${scope.activeFarmerId}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Backend URL: ${scope.backendClient.baseUrl}',
+                style: const TextStyle(fontSize: 12, color: SmartSoilTheme.textMuted),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${lang.tr('paired_devices')}: ${scope.pairedDevices.length}',
+                style: const TextStyle(fontSize: 12, color: SmartSoilTheme.textMuted),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(sheetCtx).pop();
+                        await scope.onRefreshSession();
+                      },
+                      icon: const Icon(Icons.sync_rounded, size: 18),
+                      label: const Text('Sync Profile & Dashboard'),
+                    ),
+                  ),
+                  if (scope.isAuthenticated) ...[
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        Navigator.of(sheetCtx).pop();
+                        await scope.onLogout();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.statusCritical,
+                      ),
+                      icon: const Icon(Icons.logout_rounded, size: 18),
+                      label: Text(lang.tr('logout')),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final lang = SmartSoilScope.of(context).language;
+    final scope = SmartSoilScope.of(context);
+    final lang = scope.language;
+    final farmerInitial = scope.activeFarmerName.isNotEmpty
+        ? scope.activeFarmerName[0].toUpperCase()
+        : 'C';
 
     final screens = [
       HomeScreen(
@@ -47,7 +159,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                '${lang.tr('greeting_prefix')} Chaitanya Sharma',
+                '${lang.tr('greeting_prefix')} ${scope.activeFarmerName}',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -56,7 +168,9 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
               ),
               const SizedBox(height: 2),
               Text(
-                lang.tr('welcome_subtitle'),
+                scope.farmerProfile != null
+                    ? 'ID: ${scope.farmerProfile!.farmerId}'
+                    : lang.tr('welcome_subtitle'),
                 style: const TextStyle(
                   fontSize: 11,
                   color: SmartSoilTheme.textMuted,
@@ -95,12 +209,20 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
             ),
             Container(
               margin: const EdgeInsets.only(right: 14, left: 4),
-              child: const CircleAvatar(
-                backgroundColor: SmartSoilTheme.forestGreen,
-                radius: 17,
-                child: Text(
-                  'C',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _showAccountSheet(context, scope),
+                child: CircleAvatar(
+                  backgroundColor: SmartSoilTheme.forestGreen,
+                  radius: 17,
+                  child: Text(
+                    farmerInitial,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             ),
